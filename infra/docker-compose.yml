@@ -1,0 +1,100 @@
+services:
+  # --- Infrastructure ---
+  postgres:
+    image: postgres:15-alpine
+    container_name: snc_postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-sncstudio}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5433:5432"
+    networks:
+      - snc_net
+
+  redis:
+    image: redis:7-alpine
+    container_name: snc_redis
+    ports:
+      - "6380:6379"
+    networks:
+      - snc_net
+
+  minio:
+    image: minio/minio
+    container_name: snc_minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
+    volumes:
+      - minio_data:/data
+    ports:
+      - "9002:9000"
+      - "9003:9001"
+    networks:
+      - snc_net
+
+  livekit:
+    image: livekit/livekit-server:latest
+    container_name: snc_livekit
+    command: --config /etc/livekit.yaml --dev
+    volumes:
+      - ./livekit/livekit.yaml:/etc/livekit.yaml
+    ports:
+      - "7880:7880"
+      - "7881:7881"
+      - "7882:7882/udp"
+      - "50000-60000:50000-60000/udp"
+    environment:
+      LIVEKIT_KEYS: "${LIVEKIT_API_KEY:-devkey}: ${LIVEKIT_API_SECRET:-secret}"
+      NODE_IP: "192.168.1.104"
+    networks:
+      - snc_net
+
+  # --- Apps ---
+  api:
+    build: ../apps/api
+    container_name: snc_api
+    ports:
+      - "8001:8000"
+    env_file: ../.env
+    environment:
+      - DEBUG=${DEBUG:-false}
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-sncstudio}
+      - LIVEKIT_WS_URL=ws://localhost:3002/livekit
+    depends_on:
+      - postgres
+      - redis
+      - minio
+    networks:
+      - snc_net
+
+  studio-web:
+    build:
+      context: ../apps/studio-web
+      args:
+        VITE_DEBUG: ${DEBUG:-false}
+    container_name: snc_studio_web
+    ports:
+      - "3002:80"
+    networks:
+      - snc_net
+
+  template-web:
+    build: ../apps/template-web
+    container_name: snc_template_web
+    ports:
+      - "3003:80"
+    networks:
+      - snc_net
+
+networks:
+  snc_net:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  minio_data:

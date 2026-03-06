@@ -1,0 +1,31 @@
+services:
+  api:
+    volumes:
+      - ../apps/api:/app
+    # The command is already correct in Dockerfile, but mapped volume is key.
+    # We rely on the build context from base, but we shadow the code.
+    # Ideally we should use the same image but with volume mount. 
+    # But base Dockerfile COPYs code. Volume mount hides it with local code. Perfect.
+
+  studio-web:
+    # Overlay with node image for dev server
+    image: node:20-alpine
+    build:
+      context: ../apps/studio-web # Keep context just in case
+    working_dir: /app
+    volumes:
+      - ../apps/studio-web:/app
+    command: sh -c "npm install && npm run dev -- --host"
+    ports:
+      - "3002:5173" # Map host 3000 to container 5173 (vite)
+
+  template-web:
+    image: node:20-alpine
+    build:
+      context: ../apps/template-web
+    working_dir: /app
+    volumes:
+      - ../apps/template-web:/app
+    command: sh -c "npm install && npm run dev -- --host"
+    ports:
+      - "3003:5173"

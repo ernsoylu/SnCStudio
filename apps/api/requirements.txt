@@ -1,0 +1,12 @@
+fastapi
+uvicorn
+sqlmodel
+alembic
+psycopg2-binary
+minio
+python-multipart
+pyjwt
+redis
+livekit-api>=0.6.0
+pydantic-settings
+asyncpg
